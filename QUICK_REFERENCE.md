@@ -65,6 +65,30 @@ scp -i SSH-KEYS/digi_brush -r . digi_brush_user@34.131.243.168:/mavrick/digiBrus
 - **pgAdmin**: http://34.131.243.168:5050
 - **Local Access** (port forwarding): http://localhost:8080
 
+## ⚠️ HTTP Access Configuration
+
+**Important**: Keycloak 26.0.7 requires configuration to allow HTTP access for development.
+
+### Quick Fix (Database Level)
+```bash
+# Connect to VM and run:
+ssh -i SSH-KEYS/digi_brush digi_brush_user@34.131.243.168
+cd /mavrick/digiBrush/deployment
+docker exec -it keycloak-postgres psql -U keycloak -d keycloak -c "UPDATE realm SET ssl_required = 'NONE' WHERE name = 'master';"
+docker-compose restart keycloak
+```
+
+### Complete Reset (If you can lose data)
+```bash
+# Connect to VM and run:
+ssh -i SSH-KEYS/digi_brush digi_brush_user@34.131.243.168
+cd /mavrick/digiBrush/deployment
+docker-compose down -v
+sudo rm -rf /mavrick/digiBrush/volumes/postgres/data/*
+sudo rm -rf /mavrick/digiBrush/volumes/pgadmin/data/*
+docker-compose up -d
+```
+
 ## 🔧 Port Forwarding (for local development)
 
 ```bash
@@ -98,6 +122,12 @@ ssh -i SSH-KEYS/digi_brush digi_brush_user@34.131.243.168 "cd /mavrick/digiBrush
 ### View Service Logs
 ```bash
 ssh -i SSH-KEYS/digi_brush digi_brush_user@34.131.243.168 "cd /mavrick/digiBrush/deployment && docker-compose logs -f keycloak"
+```
+
+### Fix "HTTPS Required" Error
+```bash
+# Quick database fix:
+ssh -i SSH-KEYS/digi_brush digi_brush_user@34.131.243.168 "cd /mavrick/digiBrush/deployment && docker exec -it keycloak-postgres psql -U keycloak -d keycloak -c \"UPDATE realm SET ssl_required = 'NONE' WHERE name = 'master';\" && docker-compose restart keycloak"
 ```
 
 ## 📋 Environment Configuration

@@ -184,7 +184,83 @@ docker-compose logs -f keycloak
 docker-compose logs -f postgres
 ```
 
-## Step 6: Access Keycloak
+## Step 6: Configure Keycloak for HTTP Access
+
+**Important**: By default, Keycloak 26.0.7 requires HTTPS. For development, you need to configure it to allow HTTP access.
+
+### Option A: Complete Reset (Recommended for Development)
+
+If this is a fresh installation or you can reset the data:
+
+1. **Stop and remove all data:**
+```bash
+docker-compose down -v
+```
+
+2. **Remove volume data:**
+```bash
+sudo rm -rf /mavrick/digiBrush/volumes/postgres/data/*
+sudo rm -rf /mavrick/digiBrush/volumes/pgadmin/data/*
+```
+
+3. **Start fresh with HTTP configuration:**
+```bash
+docker-compose up -d
+```
+
+4. **Wait for Keycloak to initialize (3-5 minutes):**
+```bash
+docker-compose logs -f keycloak
+```
+
+### Option B: Database-Level Fix (If you want to keep existing data)
+
+If you have existing data and want to keep it:
+
+1. **Connect to PostgreSQL:**
+```bash
+docker exec -it keycloak-postgres psql -U keycloak -d keycloak
+```
+
+2. **Update realm SSL requirement:**
+```sql
+UPDATE realm SET ssl_required = 'NONE' WHERE name = 'master';
+\q
+```
+
+3. **Restart Keycloak:**
+```bash
+docker-compose restart keycloak
+```
+
+### Option C: Using Keycloak Admin CLI
+
+1. **Access Keycloak container:**
+```bash
+docker exec -it keycloak-server /bin/bash
+```
+
+2. **Navigate to bin directory:**
+```bash
+cd /opt/keycloak/bin
+```
+
+3. **Configure credentials:**
+```bash
+./kcadm.sh config credentials --server http://localhost:8080 --realm master --user admin
+```
+
+4. **Update realm SSL setting:**
+```bash
+./kcadm.sh update realms/master -s sslRequired=NONE
+```
+
+5. **Exit container:**
+```bash
+exit
+```
+
+## Step 7: Access Keycloak
 
 1. **Get your VM's external IP:**
 ```bash
@@ -201,7 +277,11 @@ curl ifconfig.me
    - Create a new realm for your application
    - Configure clients, users, and roles as needed
 
-## Step 7: Production Configuration
+4. **Verify HTTP access is working:**
+   - You should be able to access the admin console without HTTPS errors
+   - The "HTTPS required" error should be resolved
+
+## Step 8: Production Configuration
 
 ### SSL/HTTPS Setup
 
@@ -297,7 +377,17 @@ docker-compose logs keycloak
 docker-compose exec postgres psql -U keycloak -d keycloak -c "SELECT 1;"
 ```
 
-5. **Memory issues:**
+5. **"HTTPS required" error:**
+```bash
+# This happens when Keycloak realm still requires SSL
+# Use one of the solutions from Step 6 above
+
+# Quick database fix:
+docker exec -it keycloak-postgres psql -U keycloak -d keycloak -c "UPDATE realm SET ssl_required = 'NONE' WHERE name = 'master';"
+docker-compose restart keycloak
+```
+
+6. **Memory issues:**
 ```bash
 # Check memory usage
 free -h
@@ -310,7 +400,7 @@ sudo mkswap /swapfile
 sudo swapon /swapfile
 ```
 
-6. **Directory permission issues:**
+7. **Directory permission issues:**
 ```bash
 # Fix ownership of the mavrick directory
 sudo chown -R $USER:$USER /mavrick
