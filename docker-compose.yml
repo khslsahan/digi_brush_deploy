@@ -40,6 +40,8 @@ services:
       KC_LOG_LEVEL: INFO
       KC_HEALTH_ENABLED: true
       KC_METRICS_ENABLED: true
+      KC_PROXY: edge
+      KC_HOSTNAME_STRICT_SSL: false
     ports:
       - "8080:8080"
       - "8443:8443"
