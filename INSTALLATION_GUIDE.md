@@ -4,7 +4,7 @@ This guide will help you set up Keycloak with PostgreSQL on your Google Cloud VM
 
 ## Prerequisites
 
-- Google Cloud VM instance running Ubuntu 20.04 LTS or later
+- Google Cloud VM instance running Debian 11 (bullseye) or Debian 12 (bookworm)
 - VM with at least 2 CPU cores and 4GB RAM (recommended: 4 CPU cores, 8GB RAM)
 - Root or sudo access to the VM
 - Internet connection
@@ -96,16 +96,19 @@ gcloud compute firewall-rules create pgadmin \
 1. Upload the files to your VM:
 ```bash
 # From your local machine - upload to the correct directory structure
-scp -i your-key.pem docker-compose.yml username@your-vm-ip:/mavrick/digiBrush/deployment/
-scp -i your-key.pem env.example username@your-vm-ip:/mavrick/digiBrush/deployment/
-scp -i your-key.pem setup.sh username@your-vm-ip:/mavrick/digiBrush/deployment/
-scp -i your-key.pem -r init-scripts/ username@your-vm-ip:/mavrick/digiBrush/deployment/
-scp -i your-key.pem -r scripts/ username@your-vm-ip:/mavrick/digiBrush/deployment/
+scp -i ~/.ssh/digi_brush docker-compose.yml digi_brush_user@your-vm-ip:/mavrick/digiBrush/deployment/
+scp -i ~/.ssh/digi_brush env.example digi_brush_user@your-vm-ip:/mavrick/digiBrush/deployment/
+scp -i ~/.ssh/digi_brush setup.sh digi_brush_user@your-vm-ip:/mavrick/digiBrush/deployment/
+scp -i ~/.ssh/digi_brush -r init-scripts/ digi_brush_user@your-vm-ip:/mavrick/digiBrush/deployment/
+scp -i ~/.ssh/digi_brush -r scripts/ digi_brush_user@your-vm-ip:/mavrick/digiBrush/deployment/
+
+# Quick command to copy just the env.example file:
+scp -i ~/.ssh/digi_brush env.example digi_brush_user@34.131.243.168:/mavrick/digiBrush/deployment/
 ```
 
 2. Connect to your VM and run the setup:
 ```bash
-ssh -i your-key.pem username@your-vm-ip
+ssh -i ~/.ssh/digi_brush digi_brush_user@your-vm-ip
 cd /mavrick/digiBrush/deployment
 chmod +x setup.sh
 ./setup.sh
@@ -127,12 +130,12 @@ sudo apt-get upgrade -y
 sudo apt-get install -y apt-transport-https ca-certificates curl gnupg lsb-release
 
 # Add Docker's official GPG key
-curl -fsSL https://download.docker.com/linux/ubuntu/gpg | sudo gpg --dearmor -o /usr/share/keyrings/docker-archive-keyring.gpg
+curl -fsSL https://download.docker.com/linux/debian/gpg | sudo gpg --dearmor -o /usr/share/keyrings/docker-archive-keyring.gpg
 
-# Add Docker repository
-echo "deb [arch=$(dpkg --print-architecture) signed-by=/usr/share/keyrings/docker-archive-keyring.gpg] https://download.docker.com/linux/ubuntu $(lsb_release -cs) stable" | sudo tee /etc/apt/sources.list.d/docker.list > /dev/null
+# Add Docker repository for Debian
+echo "deb [arch=$(dpkg --print-architecture) signed-by=/usr/share/keyrings/docker-archive-keyring.gpg] https://download.docker.com/linux/debian $(lsb_release -cs) stable" | sudo tee /etc/apt/sources.list.d/docker.list > /dev/null
 
-# Install Docker
+# Update package list and install Docker
 sudo apt-get update -y
 sudo apt-get install -y docker-ce docker-ce-cli containerd.io docker-compose-plugin
 
@@ -253,7 +256,22 @@ chmod +x /mavrick/digiBrush/deployment/backup-db.sh
 
 ### Common Issues
 
-1. **Port already in use:**
+1. **Docker repository 404 error (Ubuntu vs Debian):**
+```bash
+# If you get "404 Not Found" error when installing Docker, you likely have Ubuntu repository on Debian
+# Remove incorrect repository
+sudo rm -f /etc/apt/sources.list.d/docker.list
+
+# Add correct Debian repository
+curl -fsSL https://download.docker.com/linux/debian/gpg | sudo gpg --dearmor -o /usr/share/keyrings/docker-archive-keyring.gpg
+echo "deb [arch=$(dpkg --print-architecture) signed-by=/usr/share/keyrings/docker-archive-keyring.gpg] https://download.docker.com/linux/debian $(lsb_release -cs) stable" | sudo tee /etc/apt/sources.list.d/docker.list > /dev/null
+
+# Update and install
+sudo apt-get update -y
+sudo apt-get install -y docker-ce docker-ce-cli containerd.io docker-compose-plugin
+```
+
+2. **Port already in use:**
 ```bash
 # Check what's using the port
 sudo netstat -tulpn | grep :8080
@@ -263,14 +281,14 @@ sudo lsof -i :8080
 sudo kill -9 <PID>
 ```
 
-2. **Docker permission denied:**
+3. **Docker permission denied:**
 ```bash
 # Add user to docker group and restart
 sudo usermod -aG docker $USER
 # Log out and log back in
 ```
 
-3. **Keycloak not starting:**
+4. **Keycloak not starting:**
 ```bash
 # Check logs
 docker-compose logs keycloak
@@ -279,7 +297,7 @@ docker-compose logs keycloak
 docker-compose exec postgres psql -U keycloak -d keycloak -c "SELECT 1;"
 ```
 
-4. **Memory issues:**
+5. **Memory issues:**
 ```bash
 # Check memory usage
 free -h
@@ -292,7 +310,7 @@ sudo mkswap /swapfile
 sudo swapon /swapfile
 ```
 
-5. **Directory permission issues:**
+6. **Directory permission issues:**
 ```bash
 # Fix ownership of the mavrick directory
 sudo chown -R $USER:$USER /mavrick
